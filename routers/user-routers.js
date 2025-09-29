@@ -3,6 +3,7 @@ const UserController = require("../controlles/user-controller");
 const { body } = require("express-validator");
 const handleErrorMessage = require("../middle/handleErrorMessage");
 const User = require("../models/user-model");
+const AuthMiddleware = require("../middle/authMiddleware")
 
 const router = express.Router();
 
@@ -28,5 +29,7 @@ router.post(
   handleErrorMessage,
   UserController.register
 );
+
+router.get("/me", AuthMiddleware ,UserController.me)
 
 module.exports = router;

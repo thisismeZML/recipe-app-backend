@@ -1,5 +1,8 @@
 const Recipe = require("../models/recipes-model");
 const mongoose = require("mongoose");
+const removeFile = require("../helpers/removeFile");
+const User = require("../models/user-model");
+const emailQueue = require("../queues/emailQueue");
 
 const RecipeController = {
   index: async (req, res) => {
@@ -40,7 +43,25 @@ const RecipeController = {
         description,
         ingredients,
       });
-      return res.json({ success: true, msg: "Recipe created successfully", data: recipe });
+
+      // Email sent
+      const users = await User.find(null, ["email"]);
+      let emails = users.map((user) => user.email);
+      emails = emails.filter((email) => email !== req.user.email);
+
+      emailQueue.add({
+        view: "email",
+        data: { name: req.user.name, recipe },
+        from: req.user.email,
+        to: emails,
+        subject: "Recipe is created by someone",
+      });
+
+      return res.json({
+        success: true,
+        msg: "Recipe created successfully",
+        data: recipe,
+      });
     } catch (err) {
       return res.status(400).json({ msg: err.message });
     }
@@ -72,7 +93,11 @@ const RecipeController = {
       return res.status(404).json({ msg: "recipe not found" });
     }
 
-    return res.json({ success: true, msg: "Recipe created successfully", data: recipe });
+    return res.json({
+      success: true,
+      msg: "Recipe created successfully",
+      data: recipe,
+    });
   },
   delete: async (req, res) => {
     const { id } = req.params;
@@ -81,12 +106,41 @@ const RecipeController = {
     }
 
     const recipe = await Recipe.findByIdAndDelete(id);
+
+    await removeFile(`${__dirname}/../public/${recipe.photo}`);
+
     if (!recipe) {
       return res.status(404).json({ msg: "recipe not found" });
     }
 
-    return res.json({ success: true, msg: "Recipe deleted successfully", data: recipe });
+    return res.json({
+      success: true,
+      msg: "Recipe deleted successfully",
+      data: recipe,
+    });
   },
+  upload: async (req, res) => {
+    try {
+      const { id } = req.params;
+      console.log(id);
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ msg: "invalid id" });
+      }
+      let recipe = await Recipe.findByIdAndUpdate(id, {
+        photo: "/" + req.file.filename,
+      });
+
+      await removeFile(`${__dirname}/../public/${recipe.photo}`);
+
+      return res.status(200).json({
+        success: true,
+        msg: "Image uploaded successfully",
+        data: recipe,
+      });
+    } catch (e) {
+      return res.status(400).json({ msg: e.message });
+    }
+  }
 };
 
 module.exports = RecipeController;

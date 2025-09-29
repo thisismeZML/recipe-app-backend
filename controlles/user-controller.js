@@ -52,10 +52,15 @@ const UserController = {
       data: users,
     });
   },
-  logout: (req,res) => {
+  logout: (req, res) => {
     res.cookie("jwt", "", { maxAge: 1 });
-    return res.status(200).json({ success: true, msg: "User logged out successfully" });
-  }
+    return res
+      .status(200)
+      .json({ success: true, msg: "User logged out successfully" });
+  },
+  me: (req, res) => {
+    return res.json(req.user)
+  },
 };
 
 module.exports = UserController;

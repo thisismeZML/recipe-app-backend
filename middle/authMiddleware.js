@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const User = require("../models/user-model");
 
 const AuthMiddleware = (req, res, next) => {
   const token = req.cookies?.jwt;
@@ -11,8 +12,11 @@ const AuthMiddleware = (req, res, next) => {
     if (err) {
       return res.status(401).json({ msg: "Unauthorized" });
     }
-    req.user = decodedToken;
-    next();
+
+    User.findById(decodedToken._id).then((user) => {
+      req.user = user;
+      next();
+    });
   });
 };
 
